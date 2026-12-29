@@ -1,0 +1,31 @@
+DEFINE
+    MEASURE Sales[Total Sales] = SUM(Sales[Revenue])
+    MEASURE Sales[Total Profit] = [Total Sales] - SUM(Sales[Cost])
+    MEASURE Sales[Profit Margin %] = DIVIDE([Total Profit], [Total Sales])
+    MEASURE Sales[Prior Sales] = CALCULATE([Total Sales], SAMEPERIODLASTYEAR('Date'[Date]))
+    MEASURE Sales[Sales YoY %] = DIVIDE([Total Sales] - [Prior Sales], [Prior Sales])
+    MEASURE Sales[Sales YTD] = TOTALYTD([Total Sales], 'Date'[Date])
+    MEASURE Sales[Sales Target] = [Prior Sales] * 1.10
+    MEASURE Sales[Sales vs Target] = IF(NOT ISBLANK([Sales Target]), [Total Sales] - [Sales Target])
+    MEASURE Sales[% of Target] = DIVIDE([Total Sales], [Sales Target])
+    MEASURE Sales[Orders] = DISTINCTCOUNT(Sales[Invoice])
+    MEASURE Sales[Average Order Value] = DIVIDE([Total Sales], [Orders])
+    MEASURE Sales[Customers] = DISTINCTCOUNT(Sales[Account])
+    MEASURE Sales[Repeat Customers] = COUNTROWS(FILTER(VALUES(Sales[Account]), [Orders] > 1)) + 0
+    MEASURE Sales[Repeat %] = DIVIDE([Repeat Customers], [Customers])
+    MEASURE Sales[Discount %] = DIVIDE(SUM(Sales[ListValue]) - [Total Sales], SUM(Sales[ListValue]))
+    MEASURE Sales[Profit Rank] = IF(ISINSCOPE('Product'[Product]) && NOT ISBLANK([Total Profit]), RANKX(FILTER(ALLSELECTED('Product'[Product]), NOT ISBLANK([Total Profit])), [Total Profit], , DESC, Dense))
+    MEASURE Sales[Top 10 Profit] = IF(NOT ISBLANK([Profit Rank]) && [Profit Rank] <= 10, [Total Profit])
+    MEASURE Sales[Prior Profit] = CALCULATE([Total Profit], SAMEPERIODLASTYEAR('Date'[Date]))
+    MEASURE Sales[Sales Effect] = IF([Prior Sales] > 0, ([Total Sales] - [Prior Sales]) * DIVIDE([Prior Profit], [Prior Sales]))
+    MEASURE Sales[Margin Effect] = IF([Prior Sales] > 0, [Total Profit] - [Prior Profit] - [Sales Effect])
+    MEASURE Sales[Discount Dollars] = SUM(Sales[ListValue]) - [Total Sales]
+    MEASURE Sales[Affected Sales] = CALCULATE([Total Sales], KEEPFILTERS(Sales[Band] = "Discounted"))
+    MEASURE Sales[Affected Profit] = CALCULATE([Total Profit], KEEPFILTERS(Sales[Band] = "Discounted"))
+    MEASURE Sales[Recovered Dollars] = CALCULATE([Discount Dollars], KEEPFILTERS(Sales[Band] = "Discounted")) * SELECTEDVALUE('Recovery'[PercentRemoved], 100) / 100
+    MEASURE Sales[Scenario Profit] = [Total Profit] - [Affected Profit] + ([Affected Profit] + [Recovered Dollars]) * (1 - SELECTEDVALUE('Volume'[PercentLost], 0) / 100)
+    MEASURE Sales[Scenario Sales] = [Total Sales] - [Affected Sales] + ([Affected Sales] + [Recovered Dollars]) * (1 - SELECTEDVALUE('Volume'[PercentLost], 0) / 100)
+    MEASURE Sales[Profit Change] = [Scenario Profit] - [Total Profit]
+    MEASURE Sales[Scenario Margin %] = DIVIDE([Scenario Profit],[Scenario Sales])
+    MEASURE Sales[Loss Accounts] = COUNTROWS(FILTER(VALUES(Sales[Account]), [Total Profit] < 0)) + 0
+EVALUATE SUMMARIZECOLUMNS('Date'[Year], "Sales", [Total Sales], "Profit", [Total Profit])
